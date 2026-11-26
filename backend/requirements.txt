@@ -1,0 +1,8 @@
+
+fastapi
+uvicorn[standard]
+pandas
+vaderSentiment
+python-multipart
+requests
+python-dotenv
