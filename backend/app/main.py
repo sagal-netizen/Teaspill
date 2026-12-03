@@ -9,9 +9,7 @@ import pandas as pd
 import requests
 
 from dotenv import load_dotenv
-from fastapi import (
-    FastAPI, UploadFile, File, HTTPException, Form
-)
+from fastapi import FastAPI, UploadFile, File, HTTPException, Form
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
@@ -32,23 +30,35 @@ UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 app = FastAPI(
     title="TeaSpill AI API",
     description="Customer feedback and product intelligence platform",
-    version="2.0.0"
+    version="2.1.0"
 )
 
-frontend_origins = os.getenv(
-    "FRONTEND_ORIGIN",
-    "http://localhost:5173,http://localhost:5174"
-).split(",")
+# Allow both deployed websites and local development.
+frontend_origins = {
+    "http://localhost:5173",
+    "http://localhost:5174",
+    "https://teaspill-customer.onrender.com",
+    "https://teaspill-admin.onrender.com",
+}
+
+extra_origins = os.getenv("FRONTEND_ORIGIN", "")
+for origin in extra_origins.split(","):
+    if origin.strip():
+        frontend_origins.add(origin.strip().rstrip("/"))
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[origin.strip() for origin in frontend_origins],
+    allow_origins=list(frontend_origins),
     allow_credentials=False,
     allow_methods=["*"],
-    allow_headers=["*"]
+    allow_headers=["*"],
 )
 
-app.mount("/uploads", StaticFiles(directory=str(UPLOAD_DIR)), name="uploads")
+app.mount(
+    "/uploads",
+    StaticFiles(directory=str(UPLOAD_DIR)),
+    name="uploads"
+)
 
 analyzer = SentimentIntensityAnalyzer()
 
@@ -86,90 +96,30 @@ initialize_database()
 
 
 # --------------------------------------------------
-# SAMPLE REVIEWS
+# SAMPLE REVIEWS FOR ADMIN ANALYTICS
 # --------------------------------------------------
 
 SAMPLE_REVIEWS = [
-    {
-        "review": "The delivery was super fast and the quality is amazing!",
-        "source": "Instagram", "topic": "Product"
-    },
-    {
-        "review": "Customer support never replied. Extremely disappointing.",
-        "source": "Website", "topic": "Support"
-    },
-    {
-        "review": "Love the packaging! It felt so premium.",
-        "source": "Instagram", "topic": "Packaging"
-    },
-    {
-        "review": "The price is too high for what you actually get.",
-        "source": "Website", "topic": "Pricing"
-    },
-    {
-        "review": "Honestly obsessed. Already ordered a second time.",
-        "source": "Instagram", "topic": "Product"
-    },
-    {
-        "review": "The product arrived damaged and nobody helped me.",
-        "source": "Website", "topic": "Delivery"
-    },
-    {
-        "review": "Good quality but the delivery took forever.",
-        "source": "Google", "topic": "Delivery"
-    },
-    {
-        "review": "The new collection is literally everything!",
-        "source": "Instagram", "topic": "Product"
-    },
-    {
-        "review": "Not worth the hype. The photos looked much better.",
-        "source": "Google", "topic": "Product"
-    },
-    {
-        "review": "Amazing experience from ordering to delivery.",
-        "source": "Website", "topic": "Service"
-    },
-    {
-        "review": "The return policy is confusing and frustrating.",
-        "source": "Website", "topic": "Policy"
-    },
-    {
-        "review": "I recommend this brand to everyone. So good!",
-        "source": "Instagram", "topic": "Product"
-    },
-    {
-        "review": "Their customer service is rude and unhelpful.",
-        "source": "Google", "topic": "Support"
-    },
-    {
-        "review": "Affordable, stylish and genuinely good quality.",
-        "source": "Instagram", "topic": "Pricing"
-    },
-    {
-        "review": "My order was delayed again. This is ridiculous.",
-        "source": "Website", "topic": "Delivery"
-    },
-    {
-        "review": "The packaging was beautiful and the quality exceeded expectations.",
-        "source": "Google", "topic": "Packaging"
-    },
-    {
-        "review": "Average product, nothing particularly special.",
-        "source": "Website", "topic": "Product"
-    },
-    {
-        "review": "Quick response from support. They solved my issue.",
-        "source": "Google", "topic": "Support"
-    },
-    {
-        "review": "The website is confusing and checkout keeps failing.",
-        "source": "Website", "topic": "Website"
-    },
-    {
-        "review": "Absolutely love this brand. Worth every penny!",
-        "source": "Instagram", "topic": "Product"
-    }
+    {"review": "The delivery was super fast and the quality is amazing!", "source": "Instagram", "topic": "Product"},
+    {"review": "Customer support never replied. Extremely disappointing.", "source": "Website", "topic": "Support"},
+    {"review": "Love the packaging! It felt so premium.", "source": "Instagram", "topic": "Packaging"},
+    {"review": "The price is too high for what you actually get.", "source": "Website", "topic": "Pricing"},
+    {"review": "Honestly obsessed. Already ordered a second time.", "source": "Instagram", "topic": "Product"},
+    {"review": "The product arrived damaged and nobody helped me.", "source": "Website", "topic": "Delivery"},
+    {"review": "Good quality but the delivery took forever.", "source": "Google", "topic": "Delivery"},
+    {"review": "The new collection is literally everything!", "source": "Instagram", "topic": "Product"},
+    {"review": "Not worth the hype. The photos looked much better.", "source": "Google", "topic": "Product"},
+    {"review": "Amazing experience from ordering to delivery.", "source": "Website", "topic": "Service"},
+    {"review": "The return policy is confusing and frustrating.", "source": "Website", "topic": "Policy"},
+    {"review": "I recommend this brand to everyone. So good!", "source": "Instagram", "topic": "Product"},
+    {"review": "Their customer service is rude and unhelpful.", "source": "Google", "topic": "Support"},
+    {"review": "Affordable, stylish and genuinely good quality.", "source": "Instagram", "topic": "Pricing"},
+    {"review": "My order was delayed again. This is ridiculous.", "source": "Website", "topic": "Delivery"},
+    {"review": "The packaging was beautiful and the quality exceeded expectations.", "source": "Google", "topic": "Packaging"},
+    {"review": "Average product, nothing particularly special.", "source": "Website", "topic": "Product"},
+    {"review": "Quick response from support. They solved my issue.", "source": "Google", "topic": "Support"},
+    {"review": "The website is confusing and checkout keeps failing.", "source": "Website", "topic": "Website"},
+    {"review": "Absolutely love this brand. Worth every penny!", "source": "Instagram", "topic": "Product"},
 ]
 
 
@@ -217,20 +167,43 @@ def analyse_reviews(rows):
     return results
 
 
-def get_all_reviews():
-    submitted = []
-
+def get_submitted_reviews():
     with get_connection() as connection:
         rows = connection.execute(
             "SELECT * FROM reviews ORDER BY id DESC"
         ).fetchall()
 
-        for row in rows:
-            item = dict(row)
-            item["topic"] = item["product_name"]
-            submitted.append(item)
+    return [dict(row) for row in rows]
+
+
+def get_all_reviews():
+    submitted = get_submitted_reviews()
+
+    for item in submitted:
+        item["topic"] = item["product_name"]
 
     return analyse_reviews(SAMPLE_REVIEWS + submitted)
+
+
+def public_review_data(row):
+    photo_url = row.get("photo_url")
+
+    if photo_url and photo_url.startswith("/"):
+        photo_url = (
+            "https://teaspill-backend.onrender.com" + photo_url
+        )
+
+    return {
+        "id": row["id"],
+        "product_name": row["product_name"],
+        "rating": row["rating"],
+        "mood": row["mood"],
+        "award": row["award"] or "",
+        "review": row["review"],
+        "customer_name": row["customer_name"] or "",
+        "photo_url": photo_url,
+        "created_at": str(row["created_at"]),
+    }
 
 
 # --------------------------------------------------
@@ -291,11 +264,17 @@ def health():
     }
 
 
+# Public website receives actual customer submissions only.
 @app.get("/api/reviews")
 def get_reviews():
-    return {"reviews": get_all_reviews()}
+    rows = get_submitted_reviews()
+
+    return {
+        "reviews": [public_review_data(row) for row in rows]
+    }
 
 
+# Admin dashboard receives sample analytics and customer submissions.
 @app.get("/api/dashboard")
 def get_dashboard():
     return build_dashboard(get_all_reviews())
@@ -318,6 +297,7 @@ async def submit_customer_review(
 ):
     product_name = product_name.strip()
     review = review.strip()
+    mood = mood.strip()
 
     if not product_name:
         raise HTTPException(400, "Product name is required.")
@@ -325,16 +305,23 @@ async def submit_customer_review(
     if not 1 <= rating <= 5:
         raise HTTPException(400, "Rating must be between 1 and 5.")
 
-    if not mood.strip():
+    if not mood:
         raise HTTPException(400, "Please select your mood.")
 
     if len(review) < 5:
-        raise HTTPException(400, "Please write a little more about your experience.")
+        raise HTTPException(
+            400,
+            "Please write a little more about your experience."
+        )
 
     photo_url = None
 
     if photo and photo.filename:
-        allowed_types = ["image/jpeg", "image/png", "image/webp"]
+        allowed_types = [
+            "image/jpeg",
+            "image/png",
+            "image/webp"
+        ]
 
         if photo.content_type not in allowed_types:
             raise HTTPException(
@@ -364,8 +351,15 @@ async def submit_customer_review(
     with get_connection() as connection:
         cursor = connection.execute("""
             INSERT INTO reviews (
-                product_name, rating, mood, award, review,
-                customer_name, customer_email, photo_url, source
+                product_name,
+                rating,
+                mood,
+                award,
+                review,
+                customer_name,
+                customer_email,
+                photo_url,
+                source
             )
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
         """, (
@@ -514,11 +508,17 @@ analysis professional. Do not invent information.
             "success": True,
             "review": review,
             "analysis": analysis,
-            "model_used": result.get("model", "OpenRouter free model")
+            "model_used": result.get(
+                "model",
+                "OpenRouter free model"
+            )
         }
 
     except requests.exceptions.Timeout:
-        raise HTTPException(504, "The AI request timed out. Please try again.")
+        raise HTTPException(
+            504,
+            "The AI request timed out. Please try again."
+        )
 
     except requests.exceptions.HTTPError:
         raise HTTPException(
@@ -527,7 +527,13 @@ analysis professional. Do not invent information.
         )
 
     except requests.exceptions.RequestException:
-        raise HTTPException(502, "Unable to connect to OpenRouter.")
+        raise HTTPException(
+            502,
+            "Unable to connect to OpenRouter."
+        )
 
     except (KeyError, IndexError, TypeError, ValueError):
-        raise HTTPException(502, "The AI provider returned an unexpected response.")
+        raise HTTPException(
+            502,
+            "The AI provider returned an unexpected response."
+        )
